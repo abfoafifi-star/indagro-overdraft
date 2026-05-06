@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>INDAGRO | Overdraft Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  * { font-family: 'Cairo', sans-serif; }
+  body { background: #f5f5f5; }
+  .gray-primary { background-color: #808080; }
+  .green-secondary { background-color: #92D050; }
+  .text-gray-primary { color: #808080; }
+  .text-green-secondary { color: #92D050; }
+  .border-green-secondary { border-color: #92D050; }
+  .kpi-card { transition: all 0.3s; }
+  .kpi-card:hover { transform: translateY(-4px); box-shadow: 0 12px 24px rgba(0,0,0,0.1); }
+  .table-row:nth-child(even) { background-color: #fafafa; }
+  .table-row:hover { background-color: #f0f8e8; }
+  input.editable { background: #fffbcc; border: 1px dashed #808080; }
+  input.editable:focus { outline: 2px solid #92D050; background: #fff; }
+  .badge-paid { background: #d4edda; color: #155724; }
+  .badge-due-soon { background: #fff3cd; color: #856404; }
+  .badge-overdue { background: #f8d7da; color: #721c24; }
+  .badge-watch { background: #d1ecf1; color: #0c5460; }
+  .badge-ok { background: #d4edda; color: #155724; }
+  .badge-covered { background: #d4edda; color: #155724; }
+  .badge-partial { background: #fff3cd; color: #856404; }
+  .badge-uncovered { background: #f8d7da; color: #721c24; }
+  .badge-none { background: #e9ecef; color: #495057; }
+  .login-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 50; display: flex; align-items: center; justify-content: center; }
+  .scroll-x { overflow-x: auto; }
+  .toast { position: fixed; bottom: 20px; right: 20px; padding: 12px 20px; border-radius: 8px; color: white; font-weight: 600; z-index: 100; transition: opacity 0.3s; }
+  .toast-success { background: #92D050; }
+  .toast-error { background: #dc3545; }
+  .toast-info { background: #808080; }
+  @media print { .no-print { display: none !important; } }
+</style>
+</head>
+<body class="min-h-screen p-4">
+
+<!-- HEADER -->
+<header class="bg-white rounded-2xl shadow-md p-6 mb-6 border-t-4 border-green-secondary" style="border-top-color: #92D050;">
+  <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+    <div class="flex items-center gap-4">
+      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAfgAAABwCAYAAADyvGJ+AABCcUlEQVR4nO2dd3xX1d343+fe+51JSAiyh6igCKhVH+veUlAEZ6lbq/Vx1Vm1Pra/Wn1sa9VatdZZLdrig4gsFWSLAjIUARkiEPYmZH3zXXec3x/hXG5CEgKGEOx5+8oLk3xzx1mfcz4TNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDSagxRxoB9Ao/lPZsKmuXLFpvUkHBfbBM8EwzSJYBLNehzT7gjO7njMf/Q8nTVrlnRdl4qKClzXxbZtstkstm1j2zYAQjROE0kpMU2T66+//j+6zQ8mvvjiC2nbNplMhnQ6jeM4pFIpPM8jFAoRiUSIRCKEQiFM0+Tcc8/9j+nbA/qiH330kRw/fjyRSATXdXebpFJKXNfFsiwcx8E0TWzb5sgjj+See+6p99nHjh0rp0yZghCi2iIghCCZTBKJRDAMg5YtW/LjH/+Yfv36NetOf+211+SSJUv8QRtsm9pQnzvrrLMYMGBAve82evRoOW3atGrt3BhIKRFCYBgGhmFgmqb/pX6em5tL69atycvLIxaLccEFFzTrfmhMXlo1Vv77i09YvH0djilxTHBNA8M0iWOQU+FyStvu/OK8y+nf5qQfdLtMnTpVbt68mXXr1lFWVkZ5eTnl5eXYtu3PW9d1/XHveR5SSjzP83/fGCgBf8kll3xvIf+nP/1Jbty4kVgs5r9HY1Db+6q5FgqFMAyDaDRKXl4ehYWF5OXl0bp1a84444yDdgyNHTtWrlmzhuLiYhKJBIlEgsrKSrLZLFC13qkxocYFUG3tMQwDIQSO4wAQCoXIzc2lVatWFBYWkp+fT7t27bjooosO2naqSe3SoYmoqKhg06ZNdQopqBq4hmGQzWZ94VBZWbnHayeTSdasWQPgC6xMJkM4HEYIgWmaZDIZVq9ezerVq/nHP/4hf/GLXzTbjt2xYwfr16/HMIxqAt40TaSUu33e8zxM02Tbtm17vHZZWRmrVq3yr93YqOdTky/4fOr5bdtGSsl1110nc3NziUajtGrVii5dutC5c2fOO++8Zts3+8IrK8fKwTM/5pvERpxCE8NzkcLDEy6ecEl5IHMkczYvxZ74HiM2z5aXtzv5B9MGn3zyiSwqKmLFihVs376d119/3R8HAJZl+YuyWrjVOlFzjDa2gFf3/76UlZWxZs0a4vH4975WkNrmu8KyLDzP8zdBqm1CoRC33nqrLCws5Mgjj6RXr16ccsopzXY8DR8+XH733Xds3ryZsrIy3nnnHf/wYVmW/35KaKt3VP+v1praxoXqW8/zKC0tpbi42B9joVCIG2+8Uebn59O5c2d69uxJ//79m2077YkDKuCV6sSyrFo7Q+3E1IRWu7SGTGa1MQiHw0QiEX9HF4lE/AkSDof9a06ePJlHHnlEDhgwgNNPP73ZdahlWUQiEX8gBwV8bah2i8Vie7x28HStJsneoCZUXdQ8ZdU8kZmm6Wtx1KQTQrBx40a+/vprTNPkv//7v2WbNm1o164d3bp1a/Yal/p4bvlH8u8Th7E6s53QIXFsaUMkhCnBwgPPQwqPrOVR2dJi+rblVH4+nMFbv5A3tTn1oH3vIUOGyO+++44tW7bwzjvv7CbMXdclNzfXP2WpuWlZlj9egGrjSP3bWAIe6hege4MQgkgkQjQarXPdqrnuqXvX9z5KGNX1OyEE4XDYv446IJWXl5NKpSgqKmL8+PE8/PDDsnv37tx6660HfEzNmDFDLlu2jOXLl7NmzRr+/e9/++uRZVlYluVrJxTBw07w5K7W/prtqr5XGwM1rtRaqj7jOA5btmxh06ZNzJ8/n1tuuUV26tSJHj16cPXVVx/wttobDqiAF0KQzWar7bqCv3Ndl2w263eu6sCGqJCVwMpkMti2TTgc9ndu6jqqk23bJhQKsXz5cl577TXee+89+bOf/axZdWTwmYMDOXgqDhL8/Z4wDKPaRqCuxSU4SWpOmPr+Tk3Kms+rPu84jt8X6t08zyMSiWCaJo7jUF5eTnFxMd9++y0zZszgtttuk927d+f444/n/PPPb1Z9VR9PLBwuX586kjVOCVbrOBnh4HgergTDhbAEU4IHZExBwnIJdYgza8cqkpOH89aGGfLmjs1vA1oXo0ePll9//TVr167lww8/xHEcLMuqpklT/Q74pjolmILjra5xBI1rgw8Kke+DMkXVN0+D81l9D/ULcfWcwY1NUMCpdlPXUqY8IYQ/r4QQbNiwgVWrVnHzzTfLc845hxtuuKHJx9XQoUPlwoULef3110mn076mJj8/v9ZNXc2TuWo39RnV3sHxEGyL4M+D11Z/pw5GoVAI27ZxXZfKykqWLVvG4sWLufHGG2W3bt044YQTDoqT/QEV8ErlogZ5kOAJXNlMlLou2Kl1EbRHQdVkU6orIUQ1FVzw9JDNZhk+fDhPPPGE/N3vftdsOrDmrjT4b327eTWI90TNzUN9z+B5XrVNk9qE1ezH4KRRfx/8ufobdVqzbdu3manFSD2/mnSq33bs2MHcuXOZO3cu999/vzz77LO59NJLm01/1cYfF/2ffPvLD1kmtxHtlE/WkGRLU4SicbLSBSFxXBc8iWdKvJDEi1k4lodhmCwuXss/J49g8IrP5E3dzmrW7/ryyy/L+fPn8/777/t2UqWFgurjLegjoxbnoHBUmp3G8g2pj8YU8OpUWNf8VHND+b64rutvtNWho67NO7BbG0kp/fZVqLUu6K8QnJOxWIyysjLGjh3LI488Ivv27dskTmjPP/+8XLx4MSNHjvRV49FoFKhqF8dxfMGsNvlKY6neR8kFYLe1UY0Zdb2abaL+DfZ1zTWnppwwDAPbtlm8eDHffPMN999/vzz22GP5+c9/3mzn4gEV8A2hNrV9Q06lNT+nvg/ukIOEQiFc1yUcDhMOh/nqq6+44447ZN++fZu94Ggq1IIshCAej5PNZkkmk/6iVLNNVZvX5kAJ+Au/2uQp6vo8VG0KHcfxF4R0Ok1RURGbN2/m8ccflyeccMIenQoPBH+YN1i+PW0Ua4wKzMIINjamJzBNCy9rY5g77YJC4JiAIRGA6boYHkjbI5ITZfn21bw06d+8smqKvOOw5ueXMHjwYDlz5kymTZvm92tQXRw8idWGGgdq8Q76b2QyGf86isZSpwevl0qlqgmPfSWohajrOdUhp6ajcVCrUdt11d8GtWfBtc1xHH+9UxuB4N8H+yE3Nxfbtlm9ejVDhgxh6NCh8qqrrtovY+uVV16Rc+fOZcqUKcTjcX/jDlRzRAxqa4Lqc/UztUFUB4RsNlttc6hO3+rdg2tMzXaq2SbBdlIE21JphteuXcvatWu57bbb5FlnncW1117b7OZjsxfwTYUaXEqItWjRgtLSUoYOHcqzzz4rH3zwwWbXeU2NUhsGVWee51FZWVnnqV9NnD1NnuAiVJ+6VU1WtXmIxWL+JF+0aBFLly7lsccek3369Gk2XsO/nvOm/OescWwQ5YjCGKGISTqdBgkRK4whBVnXxZMCzxRIQ2AIgYWHU54kYlkYjsBxbciPsCi5mb/NGM6bqz+Xt3Q9s1m84+TJk+WkSZMYO3YshmEQiUR8AaT6dk/CHXZpnYJaO2WDzcnJwTRNX3NUU3A1Bmp8d+jQoVGvWxtq86OEkzpkpNNpXNetU5MQ3PSodlUaynQ67Z9yg+1Tn9bT8zyy2Sw5OTlUVlYyduxYRowYIS+//PJGa9yRI0fKcePGMXHiRPLy8mjRogWe5xEOh7Ft2zfd1PV86n2klH6IZFAbq/y5lE+X0vYoIa5CK9VmILg5Un+v1pHaUO2oQjPVQVD5NowePZrf/OY3sl+/fpx5ZvOYk6AFvI+aFI7jkMlk/IUkk8kwZ84c7rrrLnnuuedy5ZVXNpvOa2qU804qlSKRSNCzZ0969+6Nbdv+jrq2vxGiKlQxnU77X47jkE6nSaVSJJPJaiEvQRtiTbV/cFIqtZ0yx6hJ/e2337Jhw4ZmERnx4LzB8u2ZH1ESzWC1zCHr2QjHIR62yCazZJ0MlhVG4IGQYAiwDBACHEk8HIF0FulKRCRCQmahbQ6r0qW8PHEoLy+bIO886icH9B3/8Y9/yHfeeYeKigpyc3N9lSpU78ua5p/gmFFCXQhBNBqlbdu2tG/fno4dO9K2bVv69OnTpO/45z//eb/fQwkrdTpUguOEE06ga9eu/im8NoJtms1mSaVSZDIZKisrqaiooKSkhIqKCt+mrDYAdaE2yvF4nNLSUiZMmMCkSZNkY4StPvPMM3Lo0KH+9YOn8VQqBVBt7ajpo6OcBLPZLIZhkJ+fz6GHHkrbtm3p1KkTubm5/OQnDZ8D48ePl8XFxWzatIkNGzZQXFxMZWUlUsrdfLWCbawcJtPpNLZt+5+LRCLYts2SJUvYvHkz77zzjjwQ/gy1oQX8TpT3pFL/qgmhHPw2btzI8OHDeemll+Qvf/nLZtF5BwKl6WjRogU9e/bkmmuuabS2GDNmjFy9ejUbNmxg27ZtlJWV+YsC7BLu6nQTPKGoE1A6nfYdJz/++GN+85vfyD/84Q8HpL/+Z87b8p0ZH1McSmMUxEh5Ntg2JhJpSIQBtpS4ZLFMCVIiBUivysnOkBLLtCBsIj2QponjeUjHwQoZfFuyiX9MH8mz330oHzzywJglfve738mJEycihCA3NxfA98lQauZgtETQeSyTyfiLZG5uLh07duSII47gsMMOa1anoP1JzTYxTZNTTjmFc84553u//8iRI+WsWbNYt24dUN0erzYPalMcdHhWJ/mJEyd+r/vPmDFDfvjhh8ybN893qlSaN7XGBsOfg+0Q9C1Qz9SzZ0+OOeYYLrnkku/VNn379t3t74cMGSJXrlzJmjVrSCQSeJ5HPB7HsixfK6I0l0GtpNJAAOTn51NeXs7HH3/M3/72N3n33Xcf8DGsBfxOgo4rwe+V4M/Pz8e2bT799FPuu+8+2a9fv4M6VGtfUA52CnXibiwGDhxYrT3feOMNuXjxYrZu3UomkyEajfpqzNq8a5XWRWkUIpEIK1as4M4775QDBw5ssv6alVkh358zgQ9mj6ci7BBumUta2kjHw5ICUwo8x0OaBlgCaXh4SIQnEbJKwIPARZCUHmbYQkgDKQWGCOO5As+zcQssitLbeHPy+zy3eIR8oFfjqVT3xPjx4+WYMWNYtmzZbg6WQWdYpYVRmcbC4TBSStLpNLFYjNatW3P00Uc3i1CtA0HQxKCcfRvD/g9w2WWXCYAXXnhBzp49G9jlR1PzlFybBm7Lli18+OGHcl98WsaOHSuHDBnCpk2bKCgowDAMKisrfXu72kwEfQ1ULozc3FySySQARxxxBMcddxw//elP9+v4CNrP33zzTbl48WK2bNlCIpEgHo9XW/uCWielcaqoqAAgJyeHRCLB1KlTeeihh+QzzzxzQMd147iL/sBRavtIJEJeXh6bNm1i2LBhvPTSS43r4aOpxq233iqef/55MWjQIHr16uXvpoNe9mrXb5qmvyjEYjFfwOfk5FBaWsrIkSMZN27cfu+vLzKr5NBFkxi5YCrr3BLcPIu0a+N5IDBB7vwyDDAMhCFAGEhpACamtAh5ISwvhCEtpLBwDBPbFLiWwDM8DOliChfXtEmE0qz3Snln1sf8+dsRTTIeJ06cKD/66CM2b97sa1JqoswmmUwGz/PIzc0lEomQyWTIZDIccsgh9OvXj+eee078pwr3puLee+8VvXv39u3RQfMJ7B5yp+ZVMpnk22+/3ev7jRgxQn788cesW7fOzzuiVNyKmv4Y6jQspSSZTNKpUyeuuuoqnnzySbG/hXtNbrnlFvHcc8+J/v3706pVK98nojbUuwVNirFYjFgsxurVq3nggQcOqIzQAr4Wanq9qpOj8q5V4XSffvopjzzyiJwxY4YW9PuRSy+9VDzxxBPi0ksvpW3bttUS/AQXLcMwqtlyU6kUqVSKcDjMjh07GDVqFLNmzdqvfTVs9jhGfjWJ0lgWs1WcjPBwBUjDxMPAESaOYeAZBtIAhEBggGviZAROGoQTIiTDmDKE8AzwBAiQSFzh4RkOEge8NMJyMQ6JsdIt4bVPR/P/Fg3fr+/32WefyVGjRrFlyxZisVidmRQVai4pv41oNMrZZ5/Nq6++Kpqj1/EPlaOPPppwOOx7kwezSAZT/wYFr23blJWV7dV9JkyYICdMmEBxcTEFBQXEYjHfHFCfE61yhGvdujUDBgzg6aefFjU1ek3NNddcI15//XVx+umn+zUQgqhxr/wcPM8jlUr5JkQl5B9++OEDJh+0gN+JSgah1InKRqR2aEH1r7IdxmIxVqxYweuvv86bb76phfx+5rLLLhMvvPCC6Natm39aB/yEOMEQq1AoRDwe9/swHo9TXFzM6NGj98uzTc+skg9M/rsc++10toRSJOKCdEjimiBMEyTgSaQwcYWJKw2QBqZnEMqYxBJhuucdxo869aKVaIFbkiFim0SlhXBBeAaGJzBcqsLrJJgYGFaYCpkhmSdYZ1Uw7OuJ/H7x/hPyo0aNorS0tFqGsboILnTZbJY2bdpw7bXX8p/sw3KgUHNB5QZRDo8182uo71X0wt7mBPj444/98aGca5V2QMXhKwe14P0rKytp164dgwYNanbZ4u677z7x05/+lFgsRiaT8Q8SyvM+uHEJh8NEo1H/fXNzcykqKuKJJ544IPJBC/gAKtmKGvxKHaziKlVYh3K2UPYigHHjxvGb3/xGC/km4MknnxQ//vGPSSQS/s9UvwX7S9nI1Kk+EomwevVq3njjjUbtp+mZ1XLonLGMWDSZ9aIUmR/BCQs8QyI8FxwHHBeEwBAgMDCNECHCGFlBuMzj0EwLrj22Dw9fcDOXHXMmh4cKiVa4GEmXsLRACiSiyrt+Z40oTwo8QJoC15KQb7JFlvLB3HH8adGwRh+LL774otywYUM1e2R9SZHUqae0tJTu3bvzyiuviL3xdtY0Hps2bfLnRG256muGs6rT6d7Upnj++eflli1bqnmh1wyHVWGTKv5fJTI77rjjeO6558RZZzXPBE6XX365uOWWW2jXrh3l5eWYpulHAymUUFeREcHMeCtXruTdd99tcvmgBfxOVIdEo1FfQKiiBjVVVwohhN/JBQUFrFy5kptvvlkeiI78T+Ohhx4SvXv3rpbOOHiarC3uXtUemDZtGhMmTGi0Pho+cxwfzptGZb6BlxfG8TwM18V0HUzXxvJsLBxCIYFpCMKmSVgaiIRDpBKOjLfj3vMG8fsjBoirxZHiuuPO46cnnkdbO0qeHcZ0TKQ0kAI8C7KWJGuAg4t0bYTrYEoXXJuMl2ZdYiv/+nQMf1z0fqO946RJk+SXX35ZLWOaMo3UFYuuTn8dOnTgySefbJYL938KCxYs8OdKzU1ZMF+BOp0qwdTQfADjxo2T8+bNq/czah0NxpsnEgkOO+wwHnvssWY/Ps444wwxcOBAWrdu7c+D2mp3qO+V530sFiOdTjNt2rQmf2Yt4Heidqp5eXm0a9fOVyHVlx5TxU1Go1EymQyO41BZWcn48eP505/+pIX8fubJJ58UXbt29RNX1JekQvVjJBIhkUgwZ86cRnmGR6cPlqO+nsIms5x0oYUdBdfJYjgOIdch7LqEPAeBjWe4OJaHa4KbdghXehxfeDg3n34Jt/XcFbpzqtFVPHHSDeLKU/tRYEcIJTzCdpWdHlllj/eQmGELaQi8bAbh2JjCwzEdMnmCDeEkb38xlv9dNqpRxuHMGTNJJBJ+gg9FXelUlad8u3btuPzyyxvjETT7wOTJk+XDDz8s161bV61Mc80EOGozpjYAoVCIQw45hF69ejXoPrNnz8a2bV89XRtK9a+un06nKSwspH///o3wpk3DBRdcIAYOHEgsFqtzw6RQ8kOZs0pKSvj73//epHJBC/gAyWSSjh078pe//EVcddVVtGjRwk+AANWLEgTT3qoc6jk5OYRCIbLZLAsXLuSOO+6Qw4Y1vqpUs4vzzz+fgoICf9GoLy+/imfNz89n5cqVjB49+nv1zW9n/VsO/XI8O3JcOCROiuzOFLOyKobdlYSlh4GHKzxcSyItMEJhIl6IwyJtuOLos/ll99rD9x4/9Xpxycl9KLCjhCo8IraBaRtYroEpDDBNpCEQSITnIHAhLHDiJul8ixWZbYz8cgqvbfj8e73n9KmfymXLlvnaLaWGVCaQmvHLyixiWRann346Z599drM/nf3QGD16tHzqqafk4MGDWbNmjV+8RZ3Sgx70avOrfCbUv127dm1QSdmRI0fKoqIicnJyquWAr4lyiFWFXEKhEH379uXUUw+uCokXX3yxOO200wB2q3CnCEb5KC/7aDTKokWLmvRZdRz8TtSAU6fAiy66SMyYMUNOnTqVBQsWEI/H/c5ScZHKRg/Vwz2UqrikpISRI0fy9NNPy4cffvigGsQHC3369BHPP/+8/Oqrr+pUFwczYqlddTKZZNWqVft83yfm/Z98f95k1htlGPk5uCEXN5VBmAaWGUJ4DpIqwechkIAwLUJmHHtrim7Rtlx1XB/u7X1xvePiz6dcJ34199/y/ZnjSaQ9snGTZDaBGbdw8JBCYlkhDE/iORJpgis8CLlYLaOsLNvI/00aybtFn8lrDt83++aSJUuwbZtItCrMKRjFUJfWREpJx44daW5VGQ9mZs6cKceMGUMqlfKrw6k8HSrdq0rJOmTIED9RlzKnwO4mRvX3yqEuEomQTqfp0KEDDzzwQIP6bvXq1WQymd3yyNdEbcLV57p27erH6h9s3HLLLeK2226TlZWVtb5vTedFteEtKSlh+PDhsqkyomoBvxMVtxucAKou/ODBg+WsWbP80CDlSalSFNaGcsiTUvoVzy688MK9SqmoaRj33Xef+NWvfiVV3G1NgnG+6rTpui7bt2/fp/s9v2S0fGPaCIq8YuyWFmYYXNvD9MJYAjw3iys9PFNgInCFgSlNjHJJKJOis2zBlSedxyM9G5aR64ofnY+dyTJm3lSKvTRGLIRrCDAkSAMpJJKqJDnCMxEeeNLDjEQQeYJ5axbz1qdZ3tv8ufxZu73PELdt29Y6TVXqVKhO7SpeOBqN0rt377291R4ZNmyYXLlypa/6VPduSIXJxkA5bMZiMfZXprK6VNzJZJLNmzdTVlbmC+Sgql3KXRUalTOwemaoW/Cqgi8VFRVks1mOOuoo/vjHPzb43bZt2+Y77gW942uiNtiO4xCPxznuuOMaeotmyVFHHcXcuXOB2vssmI0PduUXWL9+fZM9oxbw4BctUdXRanLTTTeJzz//XE6cOJGioiL/pFiXcIddGaOUp+iaNWsYNmwYL774orznnnu0kG9kWrZsyerVq+v8fbBUphL2xcXFe32f11dPkW9Mfo+1bjF2vgExA8exwZaErSim55J100jTwLEMbGFgeAbhtCA/a9EqE+W6s/vzSM+GZ507LdRezMisk+lMJROWz2GLk8KWJh6A9BCyKs0tCIQUGK6BYZp4eNiWINwuhyWZjfxr7jhGbvtKXtb6xL0af8pzvjaC2euUelYVhjn88MP35jYNYtGiRcybN883F6gQ1sYq8bonlICKxWJ88MEH8oorrmj0uVyXmUmlzY5EItW824Omw6BnfH3XCiKEIJlMYpomPXr04KmnntqrvO4jRoyo1zwWRK2ZsViMQYMGHdTrYPfu3Zk3b16dvlpqTgTXHMMw/NTBTYEW8Owa4KFQiBYtWtT6GZUb+7XXXpOzZs2isrKSWCxWrbKTQqV9VMkPDMMgLy+PTCbDtGnT+NWvfiUHDhyobZONSMuWLX2NSW27aSnVLltWy7I2ZcoUed55DSu7+o91n8l/Th3OitRmsnkCojsz0XlgGBau7SGxEabANQ1kOARmCJIeZtKltRPhulMv4uHee59S9vRIZzEjs1bapsuYb2aQEB4iB6Q0qgwAAqQUVUlxXK/qK2ySdjKIuEkma/P5ugXkuzE+3/qtPLNNjwY9w9wvvpB/+9vfEKJ2Aars8MEFTtUP2B8hT0IIIpEI8Xi8WpGhpjrBwy679d6EkDUGynYeTFJTc/1RbREsgxrM/BhM4qXU8yrrY79+/fa6tkRJSYmfpU6FEtdXIEdpGFR48cHMgAEDxB133CHrSwYU9NdS2g2V1rYp0E52O6mpYqyL2267TVx11VV06dLFr2YWHNhqEsGu8JOgCjEnJ4eNGzfy5ptv8vrrrzfY+akhu+P/ZMLhcJ2nOCEEITOE9Kra0JUehmWCkJQnyht0/eHFX8phcz5mYfkqKgsETk4YRxh4jqAqVZ2HxMEzXDwLPOEhXI8cYoTKBK0yOfQ75hwePnHfbdKnR7qI608ewMBeZ1OQsKDE3nlaD+OaFrZp4hgm0rAAUVXYxoCscMjGJJlCi0/XfsnQrz5mWvq7Bg2okmQlthAq9H43lHAPjk/lp7K/UHHUyhmsKedGbXncmwq1zgTj2NXzBL9Un9TUbKjntizL11aGw2F69erFrbfeuk+Fo5QXeTCKpa52CZoMfggCHvBT8dZGzTC6oIxoKvQJfic1w0bqQ1Ujevnll+XMmTNJpVLE43Hi8bif5EBdq+ZgV5NTSsmUKVN49NFH5cCBA/foraoWsqZeVH4QSIntVhXGCYVCVfZxz8N1q07fe2Ji2RL5xtThzF+3DFEYxjNd8FxMCXhUZZoDMMD1JGQ8wqEIITuEu6mUdl4el514Lk+fcXO9nffsF0PlvPnfMKDPxVzdrXbP4vNiR4gJ6TVyR6qCT1fOIW24EDEgJJDCA8vAMky8nfXmBR5IgTAMXAzsAotx332BFzGZZa+Tp4Q61/tMnuMgpQeidht80MYIuxcz2R/UlZTlh07wneuirpBFVaSprKyM1q1bc9RRR9GxY0duv/3277WgKIfiuspF13yOYMbQHwJBP4iaqE1Y8DP1hfPuD7SA/x7ceeedYsyYMXL69OmsWrWK8vLyajHCdTleKPuh4zgsW7aMt99+m/fff1/WV1Shts2CZhfpdLpOW5gEPM/FME1QWQg9STgaIx6J1XvdT9018q1P3mPK0jmED2uJLSsRBgjXRXgSQwqkFEhD4BogIhEggkhJKMvQJh1hwImn8twZt9TbeS9/95F8Z9xItuwoIzk7zP9tnCev7nBCrX/zk+ihYlRimUwky1mw5TuSrotZECUb9nBwsKWDIZyq8vISPM9AuAauISgPuVTGHMYt+YJ2he322K6RUIhoKITteNQ2/IK2X7VwO45DOp3e47U1TYMS+r169aJ37967VW38PqgUuCozXX0Oj0ENg6oDfzAzY8YM+e6779b5e/W+ahMUrD7XVPwwtlEHkIEDB4qnn35anHbaaX4GvJq70+BJQ9kNU6kUUkry8/P9QihPPvlknUeRplTrHIyoQkB1bYJCloEpBK7rkMnaeEA8rwXxFnn1Xve9rz/h8zULkG3jlDgVOKZbJeA9D9MD0wOBRBrgmeBYIEMWFoK4LTinxwn87JR+e3z+laVb2CSSpA6J8M3W1SzbXr8jzqW5R4kbz7iEkzv1IictMNMuYcPAMAHLQ5oeQrhUqSgk0gXXBTss8FqF2WokGD5nAi8VTaz3+BvJixNtkYOk9o/VVAMrU1dlZSUzZ85s9KO1CgMLfmUymd1+1pAv27b9FMcHA0oVXjPUraF/27Jly0YV7lAVLaH6X22u62tP5XhWXt4w01hzpri4uF57etA3RY01y7IoKChooifUAr7RuP/++8WVV15Jy5YtKS8v93drwdrYgJ/9KOgcpJzD5s+fz+233y7HjBmz2wwJOtXU/NJUherUudhJD2m7xCIhso6DEQ7hmSYiFOaM00+rc8F7eslI+emSORQblWSiHhnDxZE2jpPxbdISqk7vJsiQifAkEVsSTUn+q+OR/PTkCzg9dsQeF9VsWJDNMXFzwnhxEyn23K83tD9FXH7iBRyV14lIwsVMuRgZB+FVxcd7/l1FlZreq0rCk0kncKKSVcnNfDBnPO9tn1/nzU476VQRL2hRlayD6hvN4NgLquYty6K8vJyVK1fu8R32lm7dutGzZ0969+5Nz5496dGjB7179+boo4+mZ8+ee/WlrgG7HM6CCawOFHWN4wsuuEC0bdu22npSMzNdbagCWp9//jm/+93vGnXB6Nevn1DOhoZh+EldakM5J5qmSUlJCWPHjj2oF6+NGzdWi/+vDeUnolT1tm03qYDXKvpG5PLLq7yj//jHP8qlS5dWE+qxWAzLsvzMeMGYbLXTy83NpbS0lKFDh/L888/L++67zx852gZfN6+99pr87LPP6q1sJkRVP4RCJtIKk7FtOnTsWOfnp26aL/93wlusTWzBDu9ULYYNPM9BGlVO6oiq4i9SVAlQPIgQQuxIc2i0LVecfiEXt/5xgzrMlg6VThrDlITsELl2/c6eils6nyVeXPqJfHXiu6zfUUpu2zillaUYOwvYucbO9LaAgcCtTGMaEIqFkUi+KV7J8K/GM75yueyb073WZ+3YpQtrvy3CME1COysqBpPd1ByXpmniui5Llixp0DvsDTffXL8fw77wyCOPyLVr12JZlv/sB5L6Nu1/+tOfxJ///Ge5aNEiPzOjSg9bl5ObSqnteR7Lli3j3nvvleeddx6XXNKwPAx7okuXLsydO9fP5KmEWk2Cz5XNZpk/f35j3P6AsWLFCqDuDZnSVriuSzQa9Q993bt3b7Jn1Cf4/cCjjz4q+vTpQzgcJpFI+HbJioqK3by9aw56tSOfPHkyd999t5w+fbqEXfYbTXVmzJghFyxY4JfwrRUhsKIRsq6DAJx0mrAw6Xl4t1o//kVqtXz/y8ks2rYGJ2YQyothhHaGYgkDdpZ8dUwT1zCQVJVyDdsCa4fNEVY7Bp16Mbd0PL/BHRYJGZgWYDoYhku0DpV4bdxzdD9x0YlnU+BE8ErTRAkjpIGHWeXgv/MpDGlgCQvTsEjZWbIRQWVUMmP5PD7+amqd1+9xRDdMyySRSFQrMFNfmJgQgnXr1jFkyJCD4pRWWVnp25Cb0glqX/j1r38tLr74YvLz830hYtt2nZEkKmeHyli3detWhg8fzjPPPNMofdOrVy+EEH4CsLrMicEytZZlsXLlSj766KODYnzU5OWXX5YbNmzYY+59teExTZNMJkNubi77I3dCXWgBv5+44YYbxC233MLRRx/t2/tUSEVdJ3F1grAsi1atWrFq1SoGDx7MCy+8IMvLy5s87vZgYNy4cZSUlNQbdiOlxPZcRMisEnauR7dOXbj44t1zwM+SG+SHS2YyadVCUrkmVm4Ux/DI2tmdmpZQVay5aSGNKmFvSIHpCaykQzs7hyuOPpdfd6/f1vlR0Rw5ceO8wOKWBcPBjkFpjsvWeGav2uHiH5/PmceeRDgjCWFhGiGkaeIJIxAoIDFMC8eTELbwwiZOGDIRyWeL5/DGd5NrXWz7n9dXdO/WzS+nrByFgvHWNVFC5csvv9wvtvjGRGV+U8LnQKvoG8LPfvYzccMNN9C+fXs/v7tyNK2JMptYluULedd1WbhwIY8++qicMmXK9+qfgQMHim7dupFIJOo1cQQ9ypXAmzx58ve59QFh7NixcsGCBXv8nNoIq01YOBzmqKOOaoIn3IVW0e9HVKrbf//733LatGkUFxf7XqcqsU44HPZPn+r/leo+JyeHVCrF7Nmz/dSTwbjfpo4Bbm48++yzcubMmX7CobpUg9KArOdguiamNCjMK+Dk40+q9ZqLthcx4dtZrLfK8fIMbC+NdKti2g3DqFLHYwACTANcSdizMNMO0bTg/B4n8tipV9Up3Cdt/06OmjWR//fBK3hRuGTcE7Jdh0JWbFqNFTKpiErskMvM5BoeKXpfFm/dyrIlyzGzcNmpF3DPcbXnrj8n1FX8X9k8uSNRwaw1i3ByTdwIeDh4pkRKD+G5uBKkaWBGQ0hX4ggPNwrbSkqYNH8a0yq+k2fnHbnbPU45+RQ2rN/g26nT6fQew7ZM02TdunWMGTOmzs80F9TJPRwO7xbX31xRiYRefPFFOW/evGrCE6hmAgx6cCtBK6Vk5cqVbNy4kcGDB8ubbrppn0+WJ554Ihs2bNgtkiWYQld520PVpsNxHNauXcuzzz4rH3zwwYNGPakOFdFoFMdx6tzQKJu7MvkUFhZy/PHHN+Wj6hN8U3DdddeJa665hkMPPdT34I1EIliW5dvHlIMK7LLBRSIRP3tVMGmO4j9ZZf+Xv/xFfv311/6GKVgVqyZCQtgMETJMcCVH9+xF/ysH7NZ405Lfymnzv2BV+UbsfINMyMETDpaQhA0Dy5GIjIsQBsIwkcJAYGJmITdlcEqnnlxy4jn1PveSdUXM/W4xGzMVrHWSTFi+gKHTPmHxykVEwxLLlDghj+mrFvLMxH8x+MuJzCpZw9fF65j+7QLGr/m6Tslzdf4JYuAx59I9pyORpCDkGphWGGkZSNPFM7Igqk7gTiaL6zoQNkiKDKmoy9ebljFh0We1Xvviiy8WPXr0IJ1O+yfG+gS8OhXH43GKiop44IEHmq3ErC2n+8HEPffcI6644gpyc3P9Kn+qn+LxOOFw2M+9EXTOE0IQDofJZrOMHTu23iiePTFo0CDRs2dPX4ugMu4pXyNl2lEbRKWpDIVCfP311/z1r39t9o0+a9Ys+dBDD8ni4mI/1K0+vx+lzVBmi2OPPZbzz2+42a4x0AK+iTj33HPFX//6V3HOOef44XRqMVH2sdqcY6BhCS7+k/jDH/4gZ8+e7S/MahLV5RxlSIOQ4+FWZmjXvj333F97kZDFq5bx1ZKvyRpOlROaQVWKVlkVDmd5YEoQ3s6fOyBsMCsdDsttw4ATz+Giwh/V21H3HN9PPHL93dx3xS/o/1/n0LvT4RRE4riZDNJ2CDseUQciKZc2IkaPwg6c2eNHXHXBxVx0+nn0PfT4eq9/R9fzRL/eJ1PoRSCRxfQAzwM8QsLEkGB4ErFTkyvxsEOCVNxgq5VhwtIveWPDp7Uutr/+9a9F27Zt/UVatX1dWJZFKpVCCMHmzZu566675MHuOd1cGTBggHj11VfFYYcd5p+iY7EYlZWVpNPpPfpLRCIRvvnmG26//XY5atSofeqj8847j9zcXCorK6tlGlSbQZXkRq15qk6H53nMnDmT3/72t812bEydOlW+++67rF271k9BrjQS9WWyU4nNunfvzq233trki7gW8E3MnXfeKW688UbatWvnx4KqCmgH28mhqZ93ypQp8qGHHpJffvmlX7JXaTWUcK81uZCUyKxL65at6PuT2mPSJxV/I6ctnssOrxIjZuBhY5nmzpN6VblX5TWPJ5C2xLQhnJK0M/Pp0+s0ftGlYZUCL2t9tPifo/uJf595h3i23+3cc8H1HHbUj0h4YchEaFEeoW+7E/ndWT/n2T53Mrn/Y+LVk38uburUsLrZF/U8hbO7HU++E8ZIOZB1sEwL0zJBVlWdMz2JcHfGyJuQjQgy+SFWZUqYuuQrPk+tq7VzL730Ujp06EBFRcUe7a3pdJr8/Hyi0SjRaJTt27fz/vvv8/bbbzergf5D2jw/9dRT4owzziAcDlczo9Q3V1WOdNM0KSsrY/To0bzxxht73UennHKKuPDCCykoKKiWUldpc5RwV74AyjSZk5NDbm4uy5cv584775Qffvhhsxofb731lvznP//J9u3byc3N9c0de6piqDSvnTp14vHHHz8gg0wL+ANAnz59xAsvvCD69OlDOp2mpKSkWvnHoMpwT5OzKQk6CNanEm9sZs6cKZ944gn51ltvsXbtWnJzc5FSkslkCIVCvvkiGOKkJp/rurieRyyeQ5++/ejzkwtqnWjTV33DnI3LsVuEkRbYlZVI2wEp8QzIWJAJgW0KpIAIBoVWnNw09Gx9KGcdXbtNf0+cHT9C/OqIAaLrEceRkjEMO064MsxxhUdxR49+om/r3nu9MJyS010MPPFcjm7ZiXhGkCMiGBjIkIFnmXhCYCCwPInlyqpa8kiyhkul6TB35WKWbCmq9doXXHCBuPDCC2nTpg3ZbLZa7HgwFl6pYFWccCaT8UOFRo4cyQMPPCDHjx/fLAa2chxsqKAP+sA0R+644w5x9dVX07ZtWz91thK46v9r5jBQ729ZFslkkqlTp/Lwww/LGTNm7FUfDRo0SJxzzjnk5uaSyVQ5iiqHS5WQSJ3qpZRks1nS6TTZbJZoNEp5eTlDhw7lf//3fw/42Bg3bpx84IEH5MSJE/0Kgqo9lWmjps9GcL3OZrO0atWK/v37H7B30E52B5C7775bjBo1Sn788ce+Ax7sqgilhJZSCR3obHbBnWs6nd7vKRffe+89OXv2bF588UWgqqBMLBbzczyrEBTYtdhaluVPMvWsufEcLux3If0vrz3ud0rld/Lp8f9iR8zDjoHEJYogk7bxLAtpgLQMXCUAXInhQSgryTNinHTkMZzbYnfHNIBZ3hr58ZwpTJv3BR06d6Zz2w4c2f5werfpxqmRXXngI65BKFW1oQgbUQjtvnkaW7xILlr3HZtKtpAqT3HRSeczsMNxtd73stb/JX712atyzfwNlEc8yk0bwhaEQkgb8DwMT4ArEZ6LZ0ikNCBkUZ5IsXT9ijr75cILLxTjx4+Xo0aNori4mEgk4odqqXwPyWTSFxzBZB8AeXl5bNq0ibfffpsHH3xQ/uhHP+K6665r8hPO+++/LxcuXEhRUVGDveeVKai5CnfFT35SpU168skn5fz5830nXvX8KrWs8qgPbnBURMGqVat46623GDlypLzssssa3D833nijePfdd+W4ceP8zVMwFlw52tVM661K/0YiERYuXMj1118vjz32WH784x83aeXNESNGyNmzZ/P222/jOA6RSMT3+lcHMBXSrHwblKlBmR6klLRv357+/fvT0GqV+wMt4A8wl156qQB4/PHH5dKlS/2JFolE/AHTnAjG3TY206dPl6tWraKoqIg1a9YwatQoX5Cr07lamGpDeeaqcMTy8nK6d+/O5Zdf7kc01MbGkm1srCwlEQYZFli2xJICS1TVc/eEBGNX6jpDGAjbIV2a5vgOvTj28B51vtP29ZuYN/dL1m7bwIqyLcgVUfJy82mTW8gNk1+Rx3TtQavW+Uxf+RkFMkXS8TBaWGxhK8Mqv5RlW7axdvMGFm5dwz2jn2GbmyAh08SSgnS2/j448fDezFm+gPk7VhHpkEPadvFcD4GFh8SkygHR2Jk1TxoCT3hkpc2aLZuYUrFSnpdXexa+vn37ihkzZsjhw4ezceNG32HL8zySySRQt+pbnfCVECkqKuK2226TnTt3pnfv3v6c2B+MHDlSfvvtt6xZs4Zhw4b53t3BENb6CIfDflrk5h4vD/Db3/5WvPXWW3LatGmkUinf7h3cHNemJVRrUEVFBSNHjuSZZ56RDz30UIP75ZprrhHjxo2T7733HiUlJRxyyCH15qivzTafTCb56quvmD9/Pg888IA8+uij6dWrF6edVnf2yX3lk08+kcuWLWPZsmWMGDGCTCZDOBz2NyV11QJRG71EIkE8HvcjTHr37s1jjz0mnn/++cZ+1L1CC/hmwmOPPSaGDRsmJ06cyPbt24lEIuTk5PjqreZwYlCaBTUBv/vuO0aMGCGhfnu8miCO4/gOhVJKkskkO3bsYOvWrZSVlfHyyy9Xs6erGsrBELj6an+rv0skEkSjUc4//3zuvfde8Ze//KXe99qydSslFWXIFiaeKfFcEw8PaVSd2g1AeiCpck4zpYebdQmHIxx+WFcubNGzzgXn4i6niOc//0B2LdvIsuINrCnfxuYdO1hbsp2FxesYv/oroiEXU5SSjFTi5EUothJMWD6TGQu+ILmplEwmS4XpkopBqGWMDvmHcGi4FUcUdK73vbq2O5TO7TuxqGQNni1BSAyhUh4LPATCANcEb2fkn+EaSMtg3ZaNbC3dUe/11abphRdekLNmzfJVloB/qq9vXJimSV5eVS2ARCLB/Pnz+eqrr/j5z38u27VrR5s2bWjbti0dO3bc5xPc+++/L9evX8/69evZunUr7777rj+OwuEwkUjEPz0qJ7D6bKtlZWU4jsOhhx7aaJng9jc333yzmDJlivzwww/ZvHmzHwWh8vrXtWE2TZN4PE4ymWTevHn8z//8j+zbty/nnHNOg977wgsvFAC///3v5TfffANALBarVVAGM3rCrggitfZt2bKFDRs2MG3aNO655x7ZqVMnOnToQPv27ffJM33s2LFy7dq1bNy4ke3bt/P222/7zoiWZRGLVRWhCoYU1jaWg1op9fennXYad99duyNvU6MFfDNi0KBBYtasWXL06NEsX76cyspKQqFQtTS1ard9IOzySviGQiFisRhLly5l3rx5vh2qPhNCXXWrVQIOFVIDuwS7KgSiJl0mk/ELNgTbIhiWY9s2Xbt2pV+/fg2e+InyclzHwbJCZA0baYKLh6dKpEqBufPdJB44EsexKWjZhvYdOuzx+vedWZW56qOylbKodCNLN65ixbY1bCrbQnGihK2VO8jGk0Tbt8QJhUnakvJEBaHtSdqJGO3zWnNsq0Po3KkTXTt25PA27bk8/zQxfQ/3Pc3qLB6Y84bMi8YpSacxgVA0RMZzERIQAk9U+RhIA0AgQiFC0RCp0gypbMMqwt17771i7NixcsKECWzcuNHvK9WnwbTMsCt/OlDtdJSTk4PneWQyGVasWMGKFSv88XHjjTfKnJwc/1Sl1KYqfl3ZRpVNN5lMkk6nGTZsmD8+IpEIeXl5vmbM8zxf1RqMaAk+d037dX5+Pscffzx33XVXs1jAG4pSE6s02irzHeyam0GTivqZStBimibLly9n8+bNex0z//vf/17861//klOmTCGVSvn+GsH5rvpDOfwF17egT4cQgm3btrFu3Tp/bbjhhhtkLBYjHA5X+1JrkqpumEqlyGazJJNJ/vnPf1aLz1ebmWB4nxqbwbVXjdvgGqYcBg855BDOPfdc9sacsb/RAr6ZoerCDx48WH766aeUl5f7i5JaqNQpek9enI1N0JFNCWelZajPQWlvql+p36ucAGpzUzM9qtpoKJWYYRh07tyZk046iauuuko888wzDX4vR3p4SDzpVnmZ4yGQCCkQ0qyqFrfzP2Cnkxpk0ynEXrT/xfnV1d0flS+W320sYsG2b/l8y9dsTiZxLRBOiC45bTn+R1049ZDuHNOqMz9pX7utfU9YOz3nDQme6+DYWcCs8q6VIBBIr6qULAgMUXWUNyxjr1TQF110kQB45ZVX5Jw5c6ioqKh2WlP/qoVRJQgJLppqLNesUKc+v2PHDn8s1dzkqjEY/FL+K8HPBE1L6jPK7KTGl8ofrrQQlZWV5OTkcNRRR3HuuefWa+5p7jz66KNiyJAhctKkSX4fWZblazCURiOYbVM5q0ajUbLZLBMmTOCRRx6RTz31VIPb4frrrxezZs2SU6ZMYenSpVRUVNCiRQvf01wJb3ViV2MjqFFRm5BQKOTPfbUJKS8vr7YxqG1sKJT2prZ1S11P/X8wuVgwj4Bajz3PIy8vj2OOOYZ7771XKH+h5oIW8M2Um266SUyfPl2OHz+eZcuW+QuVUoPWl/N5f1JTg9AQ08HehCGp6wY9U9WirHbX6nOlpaW4rkuXLl046aST2NdMXAV5LYgKCzJpjLDAcMGUYqeaflcudyklSLAsAzMUory0nJLi+tXY9XFxi17+8z44729y6MyJpIRNzIxwxZmn8nSvQWL4Pl8dptpF8m/j3ibh2bhRC9twwTIQrsT1PAyqgvqlkCDNqmpxto2TzpIbyaXFTqfPveGOO+4QX3zxhfziiy9YuHAh6XTad0JSwjNoz6xLE1VzzOwp5r4hBO+lToTKbKS0RkpIuK5LIpEgNzeXk046iZNPPvmAOks1Jtdee6349NNP5ZgxY1i/fn21hDepVIpoNIppmqRSKV8Q1pzvK1as4K677pIXXXQR/fv3b1C7qMPLhAkT5IwZM1ixYgUVFRW+Ol5tuJRmBXYlkgkK49qEd2OYMIMam2C0kHpvteaqSIDWrVtz6KGHcvLJJ3PmmWc2y7GhBXwz5owzzhAAf//73+WcOXOqpbdVO+54PO6rJ39I2Lbtq+aV6lWp8rLZLIWFhRx11FEcd9xx39spq33b9rTKzWeTnUS4ZlWcu2HiVtVjwxOiyhsNQBp4UmCYIRxcvl21iuHb5skrW5/wvZ4hbITJpjLE81qSJ8K09L5/3YF1m9azZuMGzGgEx3QhFAajyp/AM9QJBaSsyhVgSIlpu4Qcg87t2tK2ZeE+3ffUU3fF6w8ZMkTOmTOHrVu3+slPlEA5kCghHtQoBM09HTp04Nhjj93nTWNzR9nRX3jhBTl79mw/u6YSsGpTVtMsqNooHo+zfft2hgwZwl//+ld5//33N7idlIc/wKuvviqXLl3qjw/lUKsEe1ObI5UQD5ot1Lqj1qTOnTtzzDHHHBRjo9kI+KBKaH9wMCezuOuuu8SkSZPkJ598wvLly311mbJX1sa+Tor93Q/13a+mjd62bdLptB9+1a5dO1q3bk3Xrl25+uqrG+0h27VsTZvclkS3bMbOCKQwq9TztovpCaQhqgSjEDtrsIJ0ICevBd+uXM7n0Vnf+xl2hCTZ3AgZO000HCUrvn/J0mlfzWJHeTky30C6HuF4jGw2s7OIvYmUgLfzFOQKTBvMNOQQpnPbTpyTW3v52L3h2muv9a/x+uuvy6KiIrZt20ZZWZmvHg/GYQft9I1JzTGm5o5SCwsh6NixIz169KBnz54NdiRrKHXNq9pUxE3JvffeKz788EM5fvx41q5dS0FBQbUwWLUhU30UVFErNfns2bO5//775ZVXXrnX5ovbb79dQJXT26JFiygqKqK4uNi3i6tKbEHTCzROO9V1LWW3V+9tGAbt27fn8MMPp2fPngeVJueACniV6k8Nnto6TTkxqF1/IpFo0LXVhEqn077qTcV81nYP5d3dVMlb9pYLLqhK0PLSSy/JmTNnkkwmiUajfjaoumxJDVko1YAO2sEak7oqXAX7XX2v8lOHw2EKCwvp3LkznTt3ZuDA+quzfR/Oy+0u/rjgA7lm4zqKt1Vg5YbxXJeoDOEaAk+AJyTSqEpyY0iJ5QpMIJlKMv/bhfxtwWh593H77lUdSYRo47TEqbRpkTaJpb/fOPzNx/+QkxbMADziTgS3wkFmPaIiXFU8pyr1TdXxfae/Qcg1EOU2XVodQu/OjV/16r//+7/99hk2bJgsKipi9erVVFRU+GO1Zq704AYg6BMQHNfB8aN+F7Tnq7BOdY+gU1XHjh3p3r073bp18zVmjYXrun4J1doKQ6l3UvPN8zwKCgqaXMgPGFBVl+Gxxx6Ty5Yt853XlNaspq+P6hel9QiFQhQVFfHWW2/tc9Ea5cMB8Pnnn8uVK1eycuVK1q9fTzKZrOZlr/o0WNgmKPxr8/sI/qtQvhbKZBQ0DxYUFNClSxe6detG586dD1q/iwMq4C3LoqCgAKjdlqucXlSmo3A4TEFBgZ8Qpj6EqKqcZBgGsViMTCaDlLLO5CzqRFxf2dHmwC9/+UvxwQcfyOnTp1NaWuqnTqyJGvwqDW59qFSRhmGQk5PT6AJeTUolvJUaTqngw+Ewubm5FBYWUlhY2KRJLRSPHneFePu7ybLcS+EaVbHcETNGyAjjComLiyvAM7wqOzyCsDQgZRO14bDcNt/r/n27nEavnO6YjiTkwpEdu3yv6/Xs2JX2bVpB1MKNGCTsJMIQhIwo0oOAeKyK7ZeCMAamLemQ04pLu5yyX/tg0KBB1a7/wQcfyPXr11NcXEwqlSKZTJJIJEin0/74rrn5rmkXVp7YQUFgWRaRSIRQKER+fr4fWnXIIYc0+im9Ji1atKCwsNA3M9W22VYFYVRyoP2dPKo+Hn/8cfHmm2/K+fPnk0wm/eeuDeWYKKUkHo8Ti8VIJBJ8/vnnvPbaa/K2227b57atac8eN26c3Lp1K5s3b6a4uNgfFyqqpq6wu5q2+praQiUb8vPzycvLo6CggI4dO9K2bduD6pReHz+Il9BoND88ZsyYIUtLS0kmk2SzWTKZjJ/sSGnclOZJ2fRVDHNOTg7RaJQWLVr4ZVU1PywmTZokt23b5msr1bhQdRBUSK06VKiQOFUboUWLFj8YQa7RaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPZj/x/7bME/NHujI0AAAAASUVORK5CYII=" alt="INDAGRO" class="h-16">
+      <div class="border-r-2 pr-4 border-gray-300">
+        <h1 class="text-2xl font-black text-gray-primary">INDAGRO</h1>
+        <p class="text-sm text-gray-600">Overdraft Cash Flow Dashboard</p>
+        <p class="text-xs text-gray-500">نموذج إدارة التدفق النقدي للتسهيل البنكي</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 no-print">
+      <span id="userBadge" class="px-3 py-1 rounded-full text-xs font-bold badge-none">👁️ View Mode</span>
+      <button id="loginBtn" class="px-4 py-2 rounded-lg text-white font-semibold gray-primary hover:opacity-90">
+        🔒 Admin Login
+      </button>
+      <button id="exportBtn" class="px-4 py-2 rounded-lg text-white font-semibold green-secondary hover:opacity-90">
+        📥 تصدير Excel
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- KPI CARDS -->
+<section class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+  <div class="kpi-card bg-white rounded-2xl shadow p-5 border-r-4 border-green-secondary" style="border-right-color: #92D050;">
+    <div class="text-xs text-gray-500 mb-2">💼 إجمالي التسهيل</div>
+    <div class="text-2xl font-black text-gray-primary" id="kpi-limit">$0</div>
+    <div class="text-xs text-gray-400 mt-1">Facility Limit</div>
+  </div>
+  <div class="kpi-card bg-white rounded-2xl shadow p-5 border-r-4" style="border-right-color: #808080;">
+    <div class="text-xs text-gray-500 mb-2">⚠️ الرصيد المستخدم</div>
+    <div class="text-2xl font-black text-gray-primary" id="kpi-outstanding">$0</div>
+    <div class="text-xs text-gray-400 mt-1">Outstanding</div>
+  </div>
+  <div class="kpi-card bg-white rounded-2xl shadow p-5 border-r-4 border-green-secondary" style="border-right-color: #92D050;">
+    <div class="text-xs text-gray-500 mb-2">✅ المتاح للسحب</div>
+    <div class="text-2xl font-black text-green-secondary" id="kpi-available">$0</div>
+    <div class="text-xs text-gray-400 mt-1">Available</div>
+  </div>
+  <div class="kpi-card bg-white rounded-2xl shadow p-5 border-r-4" style="border-right-color: #808080;">
+    <div class="text-xs text-gray-500 mb-2">📊 نسبة الاستخدام</div>
+    <div class="text-2xl font-black text-gray-primary" id="kpi-utilization">0%</div>
+    <div class="text-xs text-gray-400 mt-1">Utilization</div>
+  </div>
+</section>
+
+<!-- CHARTS ROW -->
+<section class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+  <div class="bg-white rounded-2xl shadow p-5">
+    <h3 class="font-bold text-gray-primary mb-3">📈 الاستحقاقات الشهرية | Monthly Maturities</h3>
+    <canvas id="maturitiesChart" height="200"></canvas>
+  </div>
+  <div class="bg-white rounded-2xl shadow p-5">
+    <h3 class="font-bold text-gray-primary mb-3">💰 المتاح vs المطلوب | Available vs Required</h3>
+    <canvas id="cashflowChart" height="200"></canvas>
+  </div>
+</section>
+
+<!-- INTEREST RATE PANEL -->
+<section class="bg-white rounded-2xl shadow p-5 mb-6">
+  <div class="flex items-center justify-between mb-4">
+    <h3 class="font-bold text-gray-primary">⚙️ معدل الفائدة | Interest Rate Configuration</h3>
+  </div>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div>
+      <label class="text-xs text-gray-500">SOFR</label>
+      <input type="number" step="0.0001" id="rate-sofr" class="editable w-full px-3 py-2 rounded text-sm" data-field="sofr">
+    </div>
+    <div>
+      <label class="text-xs text-gray-500">Margin</label>
+      <input type="number" step="0.0001" id="rate-margin" class="editable w-full px-3 py-2 rounded text-sm" data-field="margin">
+    </div>
+    <div>
+      <label class="text-xs text-gray-500">السنوية | Annual</label>
+      <div id="rate-annual" class="px-3 py-2 rounded text-sm font-bold bg-gray-100 text-gray-primary">0%</div>
+    </div>
+    <div>
+      <label class="text-xs text-gray-500">الشهرية | Monthly</label>
+      <div id="rate-monthly" class="px-3 py-2 rounded text-sm font-bold green-secondary text-white">0%</div>
+    </div>
+  </div>
+</section>
+
+<!-- DRAWDOWNS TABLE -->
+<section class="bg-white rounded-2xl shadow p-5 mb-6">
+  <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+    <h3 class="font-bold text-gray-primary">📋 جدول السحوبات والاستحقاقات | Drawdowns & Maturities</h3>
+    <button id="addDrawdownBtn" class="px-3 py-1 rounded text-sm text-white green-secondary admin-only" style="display:none;">
+      ➕ إضافة سحبة
+    </button>
+  </div>
+  <div class="scroll-x">
+    <table class="w-full text-sm" id="drawdownsTable">
+      <thead>
+        <tr class="gray-primary text-white">
+          <th class="px-3 py-2 text-right">#</th>
+          <th class="px-3 py-2 text-right">تاريخ السحب</th>
+          <th class="px-3 py-2 text-right">المرجع</th>
+          <th class="px-3 py-2 text-right">القيمة</th>
+          <th class="px-3 py-2 text-right">تاريخ الاستحقاق</th>
+          <th class="px-3 py-2 text-right">المسدد</th>
+          <th class="px-3 py-2 text-right">المتبقي</th>
+          <th class="px-3 py-2 text-right">الأيام المتبقية</th>
+          <th class="px-3 py-2 text-right">الحالة</th>
+          <th class="px-3 py-2 text-right admin-only" style="display:none;">⚙️</th>
+        </tr>
+      </thead>
+      <tbody id="drawdownsTbody"></tbody>
+      <tfoot>
+        <tr class="gray-primary text-white font-bold">
+          <td colspan="3" class="px-3 py-2 text-right">الإجمالي | TOTAL</td>
+          <td class="px-3 py-2 text-right" id="totalDrawn">$0</td>
+          <td></td>
+          <td class="px-3 py-2 text-right" id="totalRepaid">$0</td>
+          <td class="px-3 py-2 text-right green-secondary" id="totalOutstanding">$0</td>
+          <td colspan="3"></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</section>
+
+<!-- INFLOW SOURCES (PRINCIPAL) -->
+<section class="bg-white rounded-2xl shadow p-5 mb-6">
+  <h3 class="font-bold text-gray-primary mb-4">🏦 مصادر سداد القرض | Principal Repayment Sources</h3>
+  <div class="scroll-x">
+    <table class="w-full text-sm" id="inflowsTable">
+      <thead>
+        <tr class="gray-primary text-white">
+          <th class="px-3 py-2 text-right sticky right-0 gray-primary z-10">المصدر</th>
+          <!-- months header populated by JS -->
+        </tr>
+      </thead>
+      <tbody id="inflowsTbody"></tbody>
+      <tfoot id="inflowsTfoot"></tfoot>
+    </table>
+  </div>
+</section>
+
+<!-- ANALYSIS TABLE -->
+<section class="bg-white rounded-2xl shadow p-5 mb-6">
+  <h3 class="font-bold text-gray-primary mb-4">📊 تحليل التدفق النقدي | Cash Flow Analysis</h3>
+  <div class="scroll-x">
+    <table class="w-full text-sm" id="analysisTable">
+      <thead>
+        <tr class="gray-primary text-white">
+          <th class="px-3 py-2 text-right sticky right-0 gray-primary z-10">البند</th>
+        </tr>
+      </thead>
+      <tbody id="analysisTbody"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- REPAYMENT LOG -->
+<section class="bg-white rounded-2xl shadow p-5 mb-6">
+  <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+    <h3 class="font-bold text-gray-primary">📝 سجل السداد التفصيلي | Repayment Log</h3>
+    <button id="addRepaymentBtn" class="px-3 py-1 rounded text-sm text-white green-secondary admin-only" style="display:none;">
+      ➕ إضافة سداد
+    </button>
+  </div>
+  <div class="scroll-x">
+    <table class="w-full text-sm" id="repaymentsTable">
+      <thead>
+        <tr class="gray-primary text-white">
+          <th class="px-3 py-2 text-right">#</th>
+          <th class="px-3 py-2 text-right">التاريخ</th>
+          <th class="px-3 py-2 text-right">المصدر</th>
+          <th class="px-3 py-2 text-right">الوصف</th>
+          <th class="px-3 py-2 text-right">المبلغ</th>
+          <th class="px-3 py-2 text-right">مرجع السحبة</th>
+          <th class="px-3 py-2 text-right admin-only" style="display:none;">⚙️</th>
+        </tr>
+      </thead>
+      <tbody id="repaymentsTbody"></tbody>
+      <tfoot>
+        <tr class="gray-primary text-white font-bold">
+          <td colspan="4" class="px-3 py-2 text-right">إجمالي السداد</td>
+          <td class="px-3 py-2 text-right" id="totalRepaymentsLog">$0</td>
+          <td colspan="2"></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</section>
+
+<footer class="text-center text-gray-500 text-xs mt-8 pb-4">
+  <p>© INDAGRO 2026 | Powered by Firebase</p>
+  <p class="mt-1">آخر تحديث: <span id="lastUpdate">-</span></p>
+</footer>
+
+<!-- LOGIN MODAL -->
+<div id="loginModal" class="login-overlay" style="display:none;">
+  <div class="bg-white rounded-2xl shadow-2xl p-8 w-96">
+    <h2 class="text-xl font-bold text-gray-primary mb-4">🔒 Admin Access</h2>
+    <p class="text-sm text-gray-600 mb-4">أدخل كلمة المرور للتعديل على البيانات</p>
+    <input type="password" id="adminPassword" class="w-full px-4 py-3 border rounded-lg mb-4" placeholder="كلمة المرور">
+    <div class="flex gap-2">
+      <button id="loginSubmit" class="flex-1 px-4 py-2 rounded text-white green-secondary font-semibold">دخول</button>
+      <button id="loginCancel" class="flex-1 px-4 py-2 rounded bg-gray-200 font-semibold">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     FIREBASE & APP LOGIC
+============================================================ -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore.js";
+
+// === Firebase Config (provided by user) ===
+const firebaseConfig = {
+  apiKey: "AIzaSyC0IzxeHElO0_oF6dk72BpvPKFiDw2PyZQ",
+  authDomain: "fir-config-fbaf5.firebaseapp.com",
+  projectId: "fir-config-fbaf5",
+  storageBucket: "fir-config-fbaf5.firebasestorage.app",
+  messagingSenderId: "872805384168",
+  appId: "1:872805384168:web:4842c8a4096a18f4956e5d"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const DOC_REF = doc(db, "overdraft", "main");
+
+// === Admin password (you can change this) ===
+const ADMIN_PASSWORD = "indagro2026";
+
+// === State ===
+let isAdmin = false;
+let state = {
+  facility_limit: 4800000,
+  rate_sofr: 0.0366,
+  rate_margin: 0.0516,
+  start_month: "2026-05",
+  num_months: 18,
+  drawdowns: [
+    {date: "2026-01-21", ref: "137BSFL260210001", amount: 105000},
+    {date: "2026-02-04", ref: "137BSFL260210002", amount: 105000},
+    {date: "2026-02-16", ref: "137BSFL260470001", amount: 105000},
+    {date: "2026-02-18", ref: "137BSFL260490001", amount: 105000},
+    {date: "2026-03-18", ref: "137BSFL260774001", amount: 105000},
+    {date: "2026-03-26", ref: "137BSFL260850001", amount: 210000},
+    {date: "2026-03-31", ref: "137BSFL260902001", amount: 105000},
+    {date: "2026-04-08", ref: "054BSFL260984002", amount: 105000},
+    {date: "2026-04-08", ref: "054BSFL260986001", amount: 190000},
+    {date: "2026-04-09", ref: "054BSFL260990001", amount: 220000},
+    {date: "2026-04-15", ref: "054BSFL261050001", amount: 115000},
+    {date: "2026-04-15", ref: "054BSFL261054002", amount: 105000},
+    {date: "2026-04-19", ref: "054BSFL261090001", amount: 105000},
+    {date: "2026-04-20", ref: "137BSFL261100001", amount: 105000},
+    {date: "2026-04-22", ref: "054BSFL261130001", amount: 210000},
+    {date: "2026-04-26", ref: "054BSFL261160001", amount: 420000},
+    {date: "2026-04-28", ref: "054BSFL261180007", amount: 315000},
+    {date: "2026-04-29", ref: "054BSFL261190001", amount: 315000},
+    {date: "2026-04-30", ref: "054BSFL261202001", amount: 315000},
+    {date: "2026-05-03", ref: "TBD-001", amount: 315000},
+    {date: "2026-05-04", ref: "TBD-002", amount: 315000},
+  ],
+  repayments: [
+    {date: "2026-09-21", source: "نقدي", desc: "سداد جزئي على السحبة الأولى", amount: 37000, ref: "137BSFL260210001"},
+    {date: "2026-04-21", source: "نقدي", desc: "سداد جزئي - أقدم سحبة (FIFO)", amount: 12000, ref: "137BSFL260210001"},
+    {date: "2026-04-30", source: "نقدي", desc: "سداد جزئي - أقدم سحبة (FIFO)", amount: 25000, ref: "137BSFL260210002"},
+  ],
+  inflow_sources: [
+    "نقدي", "مستر إبراهيم", "20% EGY Bank",
+    "عميل 2", "عميل 3", "عميل 4", "عميل 5",
+    "مخزون الطماطم", "مخزون الصلصة",
+    "معجون ماهر صبري", "أستاذ كريم صادق", "الشراء دولار"
+  ],
+  inflows: {} // { "sourceName": { "2026-05": 20000, "2026-06": 20000, ... } }
+};
+
+// === Utility functions ===
+const fmt$ = (n) => {
+  if (n === null || n === undefined || isNaN(n)) return "-";
+  if (n === 0) return "-";
+  const sign = n < 0 ? "-" : "";
+  const v = Math.abs(Math.round(n)).toLocaleString();
+  return `${sign}$${v}`;
+};
+const fmtPct = (n) => `${(n*100).toFixed(2)}%`;
+
+function addMonths(dateStr, months) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(y, m-1+months, d);
+  return dt.toISOString().slice(0,10);
+}
+function ymKey(dateStr) { return dateStr.slice(0, 7); }
+function getMonths() {
+  const [sy, sm] = state.start_month.split("-").map(Number);
+  const out = [];
+  for (let i = 0; i < state.num_months; i++) {
+    const y = sy + Math.floor((sm - 1 + i) / 12);
+    const m = ((sm - 1 + i) % 12) + 1;
+    out.push(`${y}-${String(m).padStart(2,'0')}`);
+  }
+  return out;
+}
+function monthLabel(ym) {
+  const [y,m] = ym.split("-").map(Number);
+  const names = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `${names[m-1]} ${y%100}`;
+}
+function daysBetween(d1, d2) {
+  return Math.round((new Date(d1) - new Date(d2)) / (1000*60*60*24));
+}
+
+// === Compute derived data ===
+function compute() {
+  const today = new Date().toISOString().slice(0,10);
+  const months = getMonths();
+
+  // Drawdowns with maturity & repayments
+  const drawdowns = state.drawdowns.map((d, i) => {
+    const maturity = addMonths(d.date, 8);
+    const repaid = state.repayments
+      .filter(r => r.ref === d.ref)
+      .reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const outstanding = (Number(d.amount) || 0) - repaid;
+    const days = daysBetween(maturity, today);
+    let status;
+    if (outstanding === 0) status = {label: "✓ مسددة", cls: "badge-paid"};
+    else if (maturity < today) status = {label: "⚠ متأخرة", cls: "badge-overdue"};
+    else if (days <= 30) status = {label: "⏰ قريبة", cls: "badge-due-soon"};
+    else if (days <= 60) status = {label: "📌 انتباه", cls: "badge-watch"};
+    else status = {label: "✓ سليمة", cls: "badge-ok"};
+    return {...d, idx: i+1, maturity, repaid, outstanding, days, status};
+  });
+
+  const totalDrawn = drawdowns.reduce((s,d)=>s+(Number(d.amount)||0), 0);
+  const totalRepaid = drawdowns.reduce((s,d)=>s+d.repaid, 0);
+  const totalOutstanding = drawdowns.reduce((s,d)=>s+d.outstanding, 0);
+
+  const annualRate = state.rate_sofr + state.rate_margin;
+  const monthlyRate = annualRate / 12;
+
+  // Per-month analysis
+  const monthlyData = months.map((ym, mi) => {
+    // Maturities due in this month
+    const maturities = drawdowns
+      .filter(d => ymKey(d.maturity) === ym)
+      .reduce((s,d)=>s+d.outstanding, 0);
+
+    // Inflow total this month (Principal sources)
+    let inflowTotal = 0;
+    state.inflow_sources.forEach(src => {
+      const v = state.inflows?.[src]?.[ym];
+      if (v) inflowTotal += Number(v) || 0;
+    });
+
+    return {ym, maturities, inflowTotal};
+  });
+
+  // Sequential pass to compute outstanding/expected/carry-forward/interest
+  let runningOutstanding = totalOutstanding;
+  let prevSurplus = 0;
+  const analysis = monthlyData.map((m, mi) => {
+    const carryFwd = mi === 0 ? 0 : prevSurplus;
+    const expected = Math.min(m.inflowTotal + carryFwd, m.maturities);
+    const remaining = m.maturities - expected;
+    const surplus = Math.max(0, m.inflowTotal + carryFwd - expected);
+    const outstandingAfter = runningOutstanding - expected;
+    const interest = outstandingAfter * monthlyRate;
+    let statusLabel, statusCls;
+    if (m.maturities === 0) {
+      statusLabel = "✓ بدون استحقاق"; statusCls = "badge-none";
+    } else if (remaining === 0) {
+      statusLabel = "✓ مغطى بالكامل"; statusCls = "badge-covered";
+    } else if (remaining < m.maturities) {
+      statusLabel = "🟡 مغطى جزئياً"; statusCls = "badge-partial";
+    } else {
+      statusLabel = "⚠ عجز كامل"; statusCls = "badge-uncovered";
+    }
+    const result = {
+      ym: m.ym,
+      outstanding: runningOutstanding,
+      maturity: m.maturities,
+      inflow: m.inflowTotal,
+      carryFwd,
+      expected,
+      remaining,
+      surplus,
+      interest,
+      status: {label: statusLabel, cls: statusCls}
+    };
+    prevSurplus = surplus;
+    runningOutstanding = outstandingAfter;
+    return result;
+  });
+
+  return {
+    drawdowns, totalDrawn, totalRepaid, totalOutstanding,
+    annualRate, monthlyRate, months, analysis
+  };
+}
+
+// === Render ===
+let chartMaturities = null, chartCashflow = null;
+
+function render() {
+  const c = compute();
+  const months = c.months;
+
+  // KPIs
+  document.getElementById('kpi-limit').textContent = fmt$(state.facility_limit);
+  document.getElementById('kpi-outstanding').textContent = fmt$(c.totalOutstanding);
+  document.getElementById('kpi-available').textContent = fmt$(state.facility_limit - c.totalOutstanding);
+  document.getElementById('kpi-utilization').textContent = ((c.totalOutstanding / state.facility_limit) * 100).toFixed(1) + '%';
+
+  // Rate panel
+  document.getElementById('rate-sofr').value = state.rate_sofr;
+  document.getElementById('rate-margin').value = state.rate_margin;
+  document.getElementById('rate-annual').textContent = fmtPct(c.annualRate);
+  document.getElementById('rate-monthly').textContent = fmtPct(c.monthlyRate);
+
+  // Drawdowns table
+  const dtb = document.getElementById('drawdownsTbody');
+  dtb.innerHTML = c.drawdowns.map(d => `
+    <tr class="table-row border-b">
+      <td class="px-3 py-2 text-right font-bold">${d.idx}</td>
+      <td class="px-3 py-2 text-right">${d.date}</td>
+      <td class="px-3 py-2 text-right text-xs">${d.ref}</td>
+      <td class="px-3 py-2 text-right">${fmt$(d.amount)}</td>
+      <td class="px-3 py-2 text-right">${d.maturity}</td>
+      <td class="px-3 py-2 text-right">${fmt$(d.repaid)}</td>
+      <td class="px-3 py-2 text-right font-bold text-gray-primary">${fmt$(d.outstanding)}</td>
+      <td class="px-3 py-2 text-right">${d.outstanding===0?'-':d.days}</td>
+      <td class="px-3 py-2 text-right"><span class="px-2 py-1 rounded text-xs font-bold ${d.status.cls}">${d.status.label}</span></td>
+      <td class="px-3 py-2 text-right admin-only" style="display:${isAdmin?'table-cell':'none'};">
+        <button onclick="window.deleteDrawdown(${d.idx-1})" class="text-red-600 hover:underline text-xs">حذف</button>
+      </td>
+    </tr>
+  `).join('');
+  document.getElementById('totalDrawn').textContent = fmt$(c.totalDrawn);
+  document.getElementById('totalRepaid').textContent = fmt$(c.totalRepaid);
+  document.getElementById('totalOutstanding').textContent = fmt$(c.totalOutstanding);
+
+  // Inflows table
+  const inflowsThead = document.querySelector('#inflowsTable thead tr');
+  inflowsThead.innerHTML = `<th class="px-3 py-2 text-right sticky right-0 gray-primary z-10">المصدر</th>` +
+    months.map(ym => `<th class="px-3 py-2 text-right text-xs">${monthLabel(ym)}</th>`).join('') +
+    `<th class="px-3 py-2 text-right">الإجمالي</th>`;
+
+  const inflowsBody = document.getElementById('inflowsTbody');
+  inflowsBody.innerHTML = state.inflow_sources.map((src, si) => {
+    const cells = months.map(ym => {
+      const val = state.inflows?.[src]?.[ym] || '';
+      return `<td class="px-2 py-1 text-right">
+        ${isAdmin
+          ? `<input type="number" value="${val}" class="editable w-20 px-1 py-0.5 text-xs rounded text-right" data-source="${src}" data-month="${ym}">`
+          : `<span class="text-xs">${val ? fmt$(val) : '-'}</span>`}
+      </td>`;
+    }).join('');
+    const total = months.reduce((s, ym) => s + (Number(state.inflows?.[src]?.[ym]) || 0), 0);
+    return `<tr class="table-row border-b">
+      <td class="px-3 py-2 text-right font-semibold sticky right-0 bg-white">
+        ${isAdmin
+          ? `<input type="text" value="${src}" class="editable w-32 px-1 py-0.5 text-xs rounded" data-rename-source="${si}">`
+          : src}
+      </td>
+      ${cells}
+      <td class="px-3 py-2 text-right font-bold text-green-secondary">${fmt$(total)}</td>
+    </tr>`;
+  }).join('');
+
+  // Inflow totals row
+  const totalsRow = months.map(ym => {
+    const t = state.inflow_sources.reduce((s, src) => s + (Number(state.inflows?.[src]?.[ym]) || 0), 0);
+    return `<td class="px-3 py-2 text-right font-bold">${fmt$(t)}</td>`;
+  }).join('');
+  const grandTotal = c.analysis.reduce((s, m) => s + m.inflow, 0);
+  document.getElementById('inflowsTfoot').innerHTML = `
+    <tr class="green-secondary text-white font-bold">
+      <td class="px-3 py-2 text-right sticky right-0 green-secondary">إجمالي المتاح</td>
+      ${totalsRow}
+      <td class="px-3 py-2 text-right">${fmt$(grandTotal)}</td>
+    </tr>`;
+
+  // Wire input listeners for inflow editing
+  inflowsBody.querySelectorAll('input[data-source]').forEach(inp => {
+    inp.addEventListener('change', async (e) => {
+      const src = e.target.dataset.source;
+      const ym = e.target.dataset.month;
+      const val = Number(e.target.value) || 0;
+      if (!state.inflows) state.inflows = {};
+      if (!state.inflows[src]) state.inflows[src] = {};
+      state.inflows[src][ym] = val;
+      await saveState();
+    });
+  });
+  inflowsBody.querySelectorAll('input[data-rename-source]').forEach(inp => {
+    inp.addEventListener('change', async (e) => {
+      const idx = Number(e.target.dataset.renameSource);
+      const oldName = state.inflow_sources[idx];
+      const newName = e.target.value;
+      if (oldName !== newName && newName.trim()) {
+        state.inflow_sources[idx] = newName;
+        if (state.inflows[oldName]) {
+          state.inflows[newName] = state.inflows[oldName];
+          delete state.inflows[oldName];
+        }
+        await saveState();
+      }
+    });
+  });
+
+  // Analysis table
+  const aThead = document.querySelector('#analysisTable thead tr');
+  aThead.innerHTML = `<th class="px-3 py-2 text-right sticky right-0 gray-primary z-10">البند</th>` +
+    months.map(ym => `<th class="px-3 py-2 text-right text-xs">${monthLabel(ym)}</th>`).join('');
+
+  const rows = [
+    {label: "🏦 رصيد القرض أول الشهر", values: c.analysis.map(m=>m.outstanding), cls: "bg-yellow-50 font-semibold"},
+    {label: "⏰ استحقاقات القرض", values: c.analysis.map(m=>m.maturity), cls: "text-red-700 font-bold bg-red-50"},
+    {label: "↪️ فائض مُرحَّل", values: c.analysis.map(m=>m.carryFwd), cls: "text-gray-500"},
+    {label: "💸 السداد المتوقع", values: c.analysis.map(m=>m.expected), cls: "font-semibold", color: "#808080"},
+    {label: "📉 المتبقي بعد السداد", values: c.analysis.map(m=>m.remaining), cls: "font-bold", colorFn: (v) => v === 0 ? "#92D050" : "#C00000"},
+    {label: "💰 فائض القرض المُرحَّل", values: c.analysis.map(m=>m.surplus), cls: "font-semibold text-green-secondary bg-green-50"},
+    {label: "💲 الفائدة الشهرية", values: c.analysis.map(m=>m.interest), cls: "font-semibold", color: "#548235"},
+    {label: "🚦 الحالة", values: c.analysis.map(m=>m.status), cls: "", isStatus: true},
+  ];
+
+  const aBody = document.getElementById('analysisTbody');
+  aBody.innerHTML = rows.map(r => `
+    <tr class="border-b ${r.cls || ''}">
+      <td class="px-3 py-2 text-right font-semibold sticky right-0 bg-white">${r.label}</td>
+      ${r.values.map((v, i) => {
+        if (r.isStatus) {
+          return `<td class="px-2 py-2 text-center"><span class="px-2 py-1 rounded text-xs font-bold ${v.cls}">${v.label}</span></td>`;
+        }
+        let style = '';
+        if (r.color) style = `color:${r.color};`;
+        if (r.colorFn) style = `color:${r.colorFn(v)};`;
+        return `<td class="px-2 py-2 text-right text-xs" style="${style}">${fmt$(v)}</td>`;
+      }).join('')}
+    </tr>`
+  ).join('');
+
+  // Repayments log
+  const rtb = document.getElementById('repaymentsTbody');
+  rtb.innerHTML = state.repayments.map((r, i) => `
+    <tr class="table-row border-b">
+      <td class="px-3 py-2 text-right">${i+1}</td>
+      <td class="px-3 py-2 text-right">${r.date}</td>
+      <td class="px-3 py-2 text-right">${r.source || '-'}</td>
+      <td class="px-3 py-2 text-right text-xs">${r.desc || '-'}</td>
+      <td class="px-3 py-2 text-right font-bold">${fmt$(r.amount)}</td>
+      <td class="px-3 py-2 text-right text-xs">${r.ref || '-'}</td>
+      <td class="px-3 py-2 text-right admin-only" style="display:${isAdmin?'table-cell':'none'};">
+        <button onclick="window.deleteRepayment(${i})" class="text-red-600 hover:underline text-xs">حذف</button>
+      </td>
+    </tr>
+  `).join('');
+  document.getElementById('totalRepaymentsLog').textContent = fmt$(
+    state.repayments.reduce((s,r)=>s+(Number(r.amount)||0), 0)
+  );
+
+  // Charts
+  renderCharts(c);
+
+  // Update last update
+  document.getElementById('lastUpdate').textContent = new Date().toLocaleString('en-GB');
+
+  // Show/hide admin-only controls
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.style.display = isAdmin ? '' : 'none';
+  });
+}
+
+function renderCharts(c) {
+  const labels = c.months.map(monthLabel);
+
+  // Maturities chart
+  if (chartMaturities) chartMaturities.destroy();
+  chartMaturities = new Chart(document.getElementById('maturitiesChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'استحقاقات الشهر',
+        data: c.analysis.map(m => m.maturity),
+        backgroundColor: '#92D050',
+        borderColor: '#548235',
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: {position: 'top'},
+        tooltip: { callbacks: { label: (ctx) => fmt$(ctx.parsed.y) }}
+      },
+      scales: {
+        y: { ticks: { callback: (v) => '$' + (v/1000) + 'K' } }
+      }
+    }
+  });
+
+  // Cash flow chart - Available vs Required (Maturity)
+  if (chartCashflow) chartCashflow.destroy();
+  chartCashflow = new Chart(document.getElementById('cashflowChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'المتاح للسداد',
+          data: c.analysis.map(m => m.inflow + m.carryFwd),
+          borderColor: '#92D050',
+          backgroundColor: 'rgba(146, 208, 80, 0.2)',
+          fill: true,
+          tension: 0.3
+        },
+        {
+          label: 'المطلوب سداده',
+          data: c.analysis.map(m => m.maturity + m.interest),
+          borderColor: '#C00000',
+          backgroundColor: 'rgba(192, 0, 0, 0.1)',
+          fill: true,
+          tension: 0.3
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: {position: 'top'},
+        tooltip: { callbacks: { label: (ctx) => ctx.dataset.label + ': ' + fmt$(ctx.parsed.y) }}
+      },
+      scales: {
+        y: { ticks: { callback: (v) => '$' + (v/1000) + 'K' } }
+      }
+    }
+  });
+}
+
+// === Firebase Sync ===
+async function loadState() {
+  try {
+    const snap = await getDoc(DOC_REF);
+    if (snap.exists()) {
+      state = {...state, ...snap.data()};
+      showToast('✓ تم تحميل البيانات', 'success');
+    } else {
+      // First time: save default state
+      await saveState();
+      showToast('✓ تم إنشاء البيانات الأولية', 'info');
+    }
+  } catch (e) {
+    console.error("loadState failed:", e);
+    showToast('⚠ فشل تحميل البيانات: ' + e.message, 'error');
+  }
+  render();
+}
+
+async function saveState() {
+  if (!isAdmin) {
+    showToast('⚠ يجب تسجيل الدخول كمدير للتعديل', 'error');
+    return;
+  }
+  try {
+    await setDoc(DOC_REF, state);
+    render();
+  } catch (e) {
+    console.error("saveState failed:", e);
+    showToast('⚠ فشل حفظ التغييرات: ' + e.message, 'error');
+  }
+}
+
+// Real-time listener
+onSnapshot(DOC_REF, (snap) => {
+  if (snap.exists()) {
+    const newState = snap.data();
+    state = {...state, ...newState};
+    render();
+  }
+});
+
+// === Admin actions ===
+window.deleteDrawdown = async (idx) => {
+  if (!isAdmin) return;
+  if (!confirm('هل تريد حذف هذه السحبة؟')) return;
+  state.drawdowns.splice(idx, 1);
+  await saveState();
+};
+
+window.deleteRepayment = async (idx) => {
+  if (!isAdmin) return;
+  if (!confirm('هل تريد حذف هذا السداد؟')) return;
+  state.repayments.splice(idx, 1);
+  await saveState();
+};
+
+document.getElementById('addDrawdownBtn').addEventListener('click', async () => {
+  const date = prompt('تاريخ السحب (YYYY-MM-DD):', new Date().toISOString().slice(0,10));
+  if (!date) return;
+  const ref = prompt('المرجع:');
+  if (!ref) return;
+  const amt = Number(prompt('قيمة السحبة:'));
+  if (!amt) return;
+  state.drawdowns.push({date, ref, amount: amt});
+  await saveState();
+});
+
+document.getElementById('addRepaymentBtn').addEventListener('click', async () => {
+  const date = prompt('تاريخ السداد (YYYY-MM-DD):', new Date().toISOString().slice(0,10));
+  if (!date) return;
+  const source = prompt('المصدر:');
+  const desc = prompt('الوصف:');
+  const amt = Number(prompt('المبلغ:'));
+  if (!amt) return;
+  const ref = prompt('مرجع السحبة:');
+  state.repayments.push({date, source, desc, amount: amt, ref});
+  await saveState();
+});
+
+document.getElementById('rate-sofr').addEventListener('change', async (e) => {
+  state.rate_sofr = Number(e.target.value);
+  await saveState();
+});
+document.getElementById('rate-margin').addEventListener('change', async (e) => {
+  state.rate_margin = Number(e.target.value);
+  await saveState();
+});
+
+// === Login ===
+document.getElementById('loginBtn').addEventListener('click', () => {
+  if (isAdmin) {
+    isAdmin = false;
+    document.getElementById('userBadge').textContent = '👁️ View Mode';
+    document.getElementById('userBadge').className = 'px-3 py-1 rounded-full text-xs font-bold badge-none';
+    document.getElementById('loginBtn').textContent = '🔒 Admin Login';
+    showToast('تم تسجيل الخروج', 'info');
+    render();
+  } else {
+    document.getElementById('loginModal').style.display = 'flex';
+    document.getElementById('adminPassword').focus();
+  }
+});
+
+document.getElementById('loginSubmit').addEventListener('click', () => {
+  const pwd = document.getElementById('adminPassword').value;
+  if (pwd === ADMIN_PASSWORD) {
+    isAdmin = true;
+    document.getElementById('userBadge').textContent = '👤 Admin';
+    document.getElementById('userBadge').className = 'px-3 py-1 rounded-full text-xs font-bold badge-covered';
+    document.getElementById('loginBtn').textContent = '🚪 Logout';
+    document.getElementById('loginModal').style.display = 'none';
+    document.getElementById('adminPassword').value = '';
+    showToast('✓ تم تسجيل الدخول', 'success');
+    render();
+  } else {
+    showToast('⚠ كلمة المرور خاطئة', 'error');
+  }
+});
+
+document.getElementById('loginCancel').addEventListener('click', () => {
+  document.getElementById('loginModal').style.display = 'none';
+  document.getElementById('adminPassword').value = '';
+});
+
+document.getElementById('adminPassword').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('loginSubmit').click();
+});
+
+// === Export to Excel ===
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const c = compute();
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: Drawdowns
+  const drawdownsData = [
+    ["#", "تاريخ السحب", "المرجع", "القيمة", "تاريخ الاستحقاق", "المسدد", "المتبقي", "الأيام", "الحالة"],
+    ...c.drawdowns.map(d => [d.idx, d.date, d.ref, d.amount, d.maturity, d.repaid, d.outstanding, d.days, d.status.label]),
+    ["TOTAL", "", "", c.totalDrawn, "", c.totalRepaid, c.totalOutstanding, "", ""]
+  ];
+  const ws1 = XLSX.utils.aoa_to_sheet(drawdownsData);
+  XLSX.utils.book_append_sheet(wb, ws1, "Drawdowns");
+
+  // Sheet 2: Inflows
+  const months = c.months;
+  const inflowsHeader = ["المصدر", ...months.map(monthLabel), "الإجمالي"];
+  const inflowsData = [inflowsHeader];
+  state.inflow_sources.forEach(src => {
+    const row = [src];
+    let total = 0;
+    months.forEach(ym => {
+      const v = Number(state.inflows?.[src]?.[ym]) || 0;
+      row.push(v);
+      total += v;
+    });
+    row.push(total);
+    inflowsData.push(row);
+  });
+  const ws2 = XLSX.utils.aoa_to_sheet(inflowsData);
+  XLSX.utils.book_append_sheet(wb, ws2, "Inflows");
+
+  // Sheet 3: Analysis
+  const analysisHeader = ["البند", ...months.map(monthLabel)];
+  const analysisRows = [
+    ["رصيد القرض أول الشهر", ...c.analysis.map(m=>m.outstanding)],
+    ["استحقاقات القرض", ...c.analysis.map(m=>m.maturity)],
+    ["المتاح", ...c.analysis.map(m=>m.inflow)],
+    ["فائض مُرحَّل", ...c.analysis.map(m=>m.carryFwd)],
+    ["السداد المتوقع", ...c.analysis.map(m=>m.expected)],
+    ["المتبقي", ...c.analysis.map(m=>m.remaining)],
+    ["الفائض المُرحَّل", ...c.analysis.map(m=>m.surplus)],
+    ["الفائدة الشهرية", ...c.analysis.map(m=>m.interest)],
+    ["الحالة", ...c.analysis.map(m=>m.status.label)],
+  ];
+  const ws3 = XLSX.utils.aoa_to_sheet([analysisHeader, ...analysisRows]);
+  XLSX.utils.book_append_sheet(wb, ws3, "Analysis");
+
+  // Sheet 4: Repayments
+  const repaymentsData = [
+    ["#", "التاريخ", "المصدر", "الوصف", "المبلغ", "مرجع السحبة"],
+    ...state.repayments.map((r,i) => [i+1, r.date, r.source||"", r.desc||"", r.amount, r.ref||""]),
+  ];
+  const ws4 = XLSX.utils.aoa_to_sheet(repaymentsData);
+  XLSX.utils.book_append_sheet(wb, ws4, "Repayments");
+
+  XLSX.writeFile(wb, `INDAGRO_Overdraft_${new Date().toISOString().slice(0,10)}.xlsx`);
+  showToast('✓ تم تصدير الملف', 'success');
+});
+
+// === Toast ===
+function showToast(msg, type='info') {
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 3000);
+}
+
+// === Init ===
+loadState();
+
+</script>
+
+</body>
+</html>
